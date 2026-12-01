@@ -101,3 +101,71 @@ jobs:
           context: ./app
           push: true
           tags: ghcr.io/junior-adjiey/devops-final-project:${{ github.sha }}
+
+  deploy:
+    name: Deploy to Kubernetes (kind)
+    runs-on: ubuntu-latest
+    needs: docker-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create Kubernetes cluster
+        uses: helm/kind-action@v1.12.0
+
+      - name: Create dev namespace
+        run: kubectl create namespace dev
+
+      - name: Generate Kubernetes secret source
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        run: |
+          test -n "$POSTGRES_PASSWORD" || {
+            echo "POSTGRES_PASSWORD GitHub secret is missing"
+            exit 1
+          }
+          printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD" > k8s/base/secret.env
+          chmod 600 k8s/base/secret.env
+
+      - name: Deploy Kubernetes manifests
+        run: kubectl apply -k k8s/overlays/dev
+
+      - name: Verify PostgreSQL rollout
+        run: kubectl rollout status deployment/postgres -n dev --timeout=180s
+
+      - name: Deploy current commit image
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          kubectl set image deployment/task-management-api \
+            task-management-api=ghcr.io/junior-adjiey/devops-final-project:${IMAGE_TAG} \
+            -n dev
+
+      - name: Verify application rollout
+        run: kubectl rollout status deployment/task-management-api -n dev --timeout=300s
+
+      - name: Verify application health
+        run: |
+          kubectl port-forward -n dev service/task-management-api 8080:80 &
+          PF_PID=$!
+          trap 'kill $PF_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8080/health; then
+              echo
+              echo "Application health check passed"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Application health check failed"
+          exit 1
+
+      - name: Show Kubernetes resources
+        if: always()
+        run: |
+          kubectl get pods,deployments,services -n dev
+          kubectl describe deployment task-management-api -n dev
