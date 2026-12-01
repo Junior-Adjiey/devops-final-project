@@ -155,3 +155,32 @@ Content-Type: application/json
 ```
 
 Available statuses: `TODO`, `IN_PROGRESS`, `DONE`.
+
+
+
+## Kubernetes Deployment
+
+The application is deployed on Kubernetes using Kind and Kustomize.
+
+Three environments are configured:
+- Dev: 3 API replicas
+- Staging: 2 API replicas
+- Prod: 3 API replicas
+
+Each environment has its own Namespace, Deployment, Service, ConfigMap and Secret.
+
+The API uses liveness and readiness probes, CPU and memory requests and limits, and a RollingUpdate strategy.
+
+### Image traceability
+
+The Docker image is tagged with its Git commit SHA:
+
+`2588159d9f63cad9ab05990c1ead2b84b14089e9`
+
+### Multi-cloud
+
+The Kubernetes manifests can be reused on AWS EKS, Google GKE, Azure AKS or on-premises Kubernetes clusters. Only infrastructure-specific settings, such as networking, storage and secrets, would need adaptation.
+
+### Rollback
+
+Rolling update and rollback have been tested successfully in the dev environment using `kubectl rollout`.
