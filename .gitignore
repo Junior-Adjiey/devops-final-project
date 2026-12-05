@@ -34,3 +34,9 @@ build/
 
 .env
 k8s/base/secret.env
+
+### Terraform ###
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
