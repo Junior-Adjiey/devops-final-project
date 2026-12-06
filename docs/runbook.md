@@ -80,3 +80,26 @@ kubectl exec -n dev deploy/postgres -- pg_isready -U task_user -d task_managemen
 ```
 
 **Fix:** Consider scaling replicas or increasing resource limits.
+
+## Centralized Logging (Loki)
+
+Logs from all pods are collected by Promtail and stored in Loki. Query them in Grafana under **Explore > Loki**.
+
+### Example LogQL Queries
+
+```logql
+# All logs from the API
+{namespace="dev", container="task-management-api"}
+
+# Only error-level logs
+{namespace="dev", container="task-management-api"} |= "ERROR"
+
+# Logs from Postgres
+{namespace="dev", container="postgres"}
+
+# Search for a specific request or keyword
+{namespace="dev", container="task-management-api"} |= "exception"
+
+# Filter by JSON field (ECS structured logs)
+{namespace="dev", container="task-management-api"} | json | log.level="ERROR"
+```
