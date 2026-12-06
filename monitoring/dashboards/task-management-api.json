@@ -49,7 +49,7 @@
       },
       "targets": [
         {
-          "expr": "100 * sum(rate(http_server_requests_seconds_count{namespace=\"dev\", status=~\"5..\"}[1m])) / sum(rate(http_server_requests_seconds_count{namespace=\"dev\"}[1m]))",
+          "expr": "100 * (sum(rate(http_server_requests_seconds_count{namespace=\"dev\", status=~\"5..\"}[1m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{namespace=\"dev\"}[1m]))",
           "legendFormat": "Error rate",
           "refId": "A"
         }
