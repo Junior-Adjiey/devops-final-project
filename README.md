@@ -237,3 +237,90 @@ terraform -chdir=infra/envs/dev destroy -var-file=dev.tfvars
 - State files and the `.terraform/` directory are never committed (see `.gitignore`), because a state can contain sensitive values. `.terraform.lock.hcl` is committed to pin provider versions.
 - A shared remote state is not useful here: every developer runs their own local Kind cluster.
 - On a real shared cluster, the state would move to a remote backend with locking (S3 with DynamoDB lock, GCS or Terraform Cloud), so that two `apply` runs cannot happen at the same time and the whole team sees the same state.
+
+## Observability
+
+### Metrics (Prometheus)
+
+The application exposes Prometheus metrics at `/prometheus` via Spring Boot Actuator and Micrometer. Metrics include HTTP request counts, response times, JVM memory, CPU usage, and more.
+
+A `ServiceMonitor` in the `monitoring` namespace tells Prometheus to scrape the app every 15 seconds:
+
+```
+monitoring/
+  prometheus-rule.yaml     alerting rules (HighErrorRate, HighLatency, TargetDown)
+k8s/base/
+  servicemonitor.yaml      Prometheus scraping configuration
+```
+
+### Dashboards (Grafana)
+
+A custom Grafana dashboard covers the four golden signals:
+
+| Panel | Signal | What it shows |
+|-------|--------|---------------|
+| Traffic | Rate | Requests per second by endpoint |
+| Errors | Errors | Percentage of 5xx responses |
+| Latency | Latency | Average response time per endpoint |
+| Saturation | Saturation | CPU usage and JVM heap memory |
+
+Dashboard JSON: `monitoring/dashboards/task-management-api.json`
+
+### Centralized Logging (Loki)
+
+Logs are collected by Promtail and stored in Loki. The application uses structured JSON logging (ECS format) via Spring Boot's built-in `logging.structured.format.console=ecs`.
+
+Query logs in Grafana under **Explore > Loki**:
+
+```logql
+{namespace="dev", container="task-management-api"}
+{namespace="dev", container="task-management-api"} |= "ERROR"
+{namespace="dev", container="task-management-api"} | json | log.level="ERROR"
+```
+
+### Alerting
+
+Three alerts are defined in `monitoring/prometheus-rule.yaml`:
+
+| Alert | Severity | Condition |
+|-------|----------|-----------|
+| TargetDown | critical | App pod unreachable for >1 min |
+| HighErrorRate | critical | >10% of requests return 5xx for >2 min |
+| HighLatency | warning | Avg response time >1s for >2 min |
+
+**SLOs:**
+- Availability: 99.9% of requests return a non-5xx response
+- Latency: 95% of requests complete within 1 second
+
+### Deploy the Monitoring Stack
+
+```bash
+# Prometheus + Grafana + Alertmanager
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+kubectl create namespace monitoring
+helm install monitoring prometheus-community/kube-prometheus-stack -n monitoring
+
+# Loki + Promtail (centralized logging)
+helm repo add grafana https://grafana.github.io/helm-charts
+helm install loki grafana/loki-stack -n monitoring --set promtail.enabled=true --set loki.persistence.enabled=false
+
+# Apply ServiceMonitor and alerting rules
+kubectl apply -f k8s/base/servicemonitor.yaml
+kubectl apply -f monitoring/prometheus-rule.yaml
+```
+
+Access Grafana:
+```bash
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+# Get password:
+kubectl get secret -n monitoring monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+### Incident Response
+
+An incident simulation (database outage) was performed and documented:
+
+- `docs/runbook.md` — operational guide with diagnosis and recovery steps
+- `docs/incident-timeline.md` — minute-by-minute incident log
+- `docs/postmortem.md` — blameless postmortem with root cause analysis and action items
