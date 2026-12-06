@@ -1,0 +1,45 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: task-management-api-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: task-management-api.rules
+      rules:
+        - alert: HighErrorRate
+          expr: >
+            100 * sum(rate(http_server_requests_seconds_count{namespace="dev", job="task-management-api", status=~"5.."}[2m]))
+            / sum(rate(http_server_requests_seconds_count{namespace="dev", job="task-management-api"}[2m]))
+            > 10
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "High error rate on Task Management API"
+            description: "More than 10% of requests are returning 5xx errors for the last 2 minutes."
+            slo: "99.9% of requests should return a non-5xx response"
+
+        - alert: TargetDown
+          expr: up{job="task-management-api", namespace="dev"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Task Management API instance is down"
+            description: "A pod has been unreachable for more than 1 minute."
+
+        - alert: HighLatency
+          expr: >
+            rate(http_server_requests_seconds_sum{namespace="dev", job="task-management-api", uri!="/prometheus"}[2m])
+            / rate(http_server_requests_seconds_count{namespace="dev", job="task-management-api", uri!="/prometheus"}[2m])
+            > 1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High latency on Task Management API"
+            description: "Average response time is above 1 second for the last 2 minutes."
+            slo: "95% of requests should complete within 1 second"
