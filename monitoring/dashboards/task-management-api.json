@@ -1,0 +1,135 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "title": "Traffic — Requests per Second",
+      "description": "Rate of incoming HTTP requests per second, grouped by endpoint",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "fillOpacity": 20, "lineWidth": 2 }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{namespace=\"dev\", uri!=\"/prometheus\"}[1m])) by (uri, method)",
+          "legendFormat": "{{method}} {{uri}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Errors — Error Rate %",
+      "description": "Percentage of HTTP requests returning 5xx status codes",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": { "fillOpacity": 20, "lineWidth": 2 },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "100 * (sum(rate(http_server_requests_seconds_count{namespace=\"dev\", status=~\"5..\"}[1m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{namespace=\"dev\"}[1m]))",
+          "legendFormat": "Error rate",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Latency — Average Response Time",
+      "description": "Average HTTP response time per endpoint",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": { "fillOpacity": 20, "lineWidth": 2 }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "rate(http_server_requests_seconds_sum{namespace=\"dev\", uri!=\"/prometheus\"}[1m]) / rate(http_server_requests_seconds_count{namespace=\"dev\", uri!=\"/prometheus\"}[1m])",
+          "legendFormat": "{{method}} {{uri}}",
+          "refId": "A"
+        },
+        {
+          "expr": "http_server_requests_seconds_max{namespace=\"dev\", uri!=\"/prometheus\"}",
+          "legendFormat": "max {{method}} {{uri}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "title": "Saturation — CPU & Memory",
+      "description": "Application resource usage: CPU percentage and JVM heap memory",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "fillOpacity": 20, "lineWidth": 2 }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "CPU usage" },
+            "properties": [{ "id": "unit", "value": "percentunit" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Heap used" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Heap max" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "expr": "avg(process_cpu_usage{namespace=\"dev\", job=\"task-management-api\"})",
+          "legendFormat": "CPU usage",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(jvm_memory_used_bytes{namespace=\"dev\", job=\"task-management-api\", area=\"heap\"})",
+          "legendFormat": "Heap used",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(jvm_memory_max_bytes{namespace=\"dev\", job=\"task-management-api\", area=\"heap\"})",
+          "legendFormat": "Heap max",
+          "refId": "C"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["task-management-api", "golden-signals"],
+  "templating": { "list": [] },
+  "time": { "from": "now-30m", "to": "now" },
+  "title": "Task Management API — Golden Signals",
+  "uid": "task-management-api-golden-signals",
+  "version": 1
+}
