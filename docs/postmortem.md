@@ -60,7 +60,7 @@ The application has a hard dependency on PostgreSQL at startup. When the databas
 | Add startup probe to tolerate slow database startup | Medium | Yorgo Haykal | 2026-12-18 | Done |
 | Document recovery steps in runbook | High | Yorgo Haykal | 2026-12-07 | Done |
 | Add database connection retry logic in Spring Boot config | Medium | Lucie Moreau | 2026-12-21 | To do |
-| Add a Postgres-down alert so the cause is visible before the app alert | Medium | Léanna S | 2026-12-21 | To do |
+| Add a Postgres-down alert so the cause is visible before the app alert | Medium | Léanna S | 2026-12-21 | Done |
 
 ## SLO Review
 

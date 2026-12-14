@@ -310,7 +310,7 @@ A `ServiceMonitor` in the `monitoring` namespace tells Prometheus to scrape the 
 
 ```
 monitoring/
-  prometheus-rule.yaml     alerting rules (HighErrorRate, HighLatency, TargetDown, ErrorBudgetBurn)
+  prometheus-rule.yaml     alerting rules (HighErrorRate, HighLatency, TargetDown, PostgresDown, ErrorBudgetBurn)
 k8s/base/
   servicemonitor.yaml      Prometheus scraping configuration
 ```
@@ -342,12 +342,13 @@ Query logs in Grafana under **Explore > Loki**:
 
 ### Alerting
 
-Four alerts are defined in `monitoring/prometheus-rule.yaml`:
+Five alerts are defined in `monitoring/prometheus-rule.yaml`:
 
 | Alert | Severity | Condition |
 |-------|----------|-----------|
 | TargetDown | critical | App pod unreachable for >1 min |
 | HighErrorRate | critical | >10% of requests return 5xx for >2 min |
+| PostgresDown | critical | No ready PostgreSQL pod for >1 min (kube-state-metrics) |
 | HighLatency | warning | Avg response time >1s for >2 min |
 | ErrorBudgetBurn | critical | 5xx ratio >1.44% over both 5 min and 1 h (burns the 99.9% availability SLO budget 14.4x too fast) |
 

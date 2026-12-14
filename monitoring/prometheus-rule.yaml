@@ -31,6 +31,17 @@ spec:
             summary: "Task Management API instance is down"
             description: "A pod has been unreachable for more than 1 minute."
 
+        # Cause-based alert: fires before the app alerts when the database is gone.
+        # Uses kube-state-metrics, shipped with kube-prometheus-stack.
+        - alert: PostgresDown
+          expr: kube_deployment_status_replicas_available{namespace="dev", deployment="postgres"} < 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "PostgreSQL has no available replica"
+            description: "The postgres deployment in dev has had no ready pod for more than 1 minute. The API will fail."
+
         - alert: HighLatency
           expr: >
             rate(http_server_requests_seconds_sum{namespace="dev", job="task-management-api", uri!="/prometheus"}[2m])
