@@ -32,6 +32,29 @@ A REST API for task management, developed as part of the DevOps and Continuous D
 | DELETE | `/tasks/{id}` | Delete a task |
 | GET | `/health` | Health check |
 
+## Architecture
+
+```
+ Developer ──push/PR──▶ GitHub Actions ──▶ GHCR (image tagged with commit SHA)
+                          test · lint · Trivy · terraform plan        │
+                                    │ deploy (main)                   │ pull
+                                    ▼                                 ▼
+ ┌──────────────────────── Kind / Kubernetes cluster ─────────────────────────┐
+ │  namespace dev / staging / prod / pr-<N>                                   │
+ │   ┌─────────────────────┐  JDBC   ┌──────────────┐                         │
+ │   │ task-management-api │────────▶│ PostgreSQL 17│   (Terraform creates    │
+ │   │ Spring Boot (x3)    │         └──────────────┘    the namespaces)      │
+ │   │ /health /prometheus │                                                  │
+ │   └───────┬───────┬─────┘                                                  │
+ │  scrape   │       │ stdout JSON logs        (namespace: monitoring)        │
+ │           ▼       ▼                                                        │
+ │   Prometheus ─▶ Alertmanager     Promtail ─▶ Loki                          │
+ │        └──────────▶ Grafana ◀──────────────────┘                           │
+ └────────────────────────────────────────────────────────────────────────────┘
+```
+
+More detail (data flow, environments, CI/CD, multi-cloud): [docs/architecture.md](docs/architecture.md).
+
 ## Getting Started
 
 ### Prerequisites
@@ -170,6 +193,40 @@ Three environments are configured:
 Each environment has its own Namespace, Deployment, Service, ConfigMap and Secret.
 
 The API uses liveness and readiness probes, CPU and memory requests and limits, and a RollingUpdate strategy.
+
+### Deploy from scratch (Kind)
+
+Prerequisites: Docker, [Kind](https://kind.sigs.k8s.io/), `kubectl`, Helm 3, Terraform 1.x. The image `ghcr.io/junior-adjiey/devops-final-project` must be pullable (public package, or an image pull secret).
+
+```bash
+# 1. Cluster
+kind create cluster --name devops-lab
+
+# 2. Namespace (Terraform, see "Infrastructure" below) or by hand:
+kubectl create namespace dev
+
+# 3. Secret source file read by Kustomize (git-ignored)
+printf 'POSTGRES_PASSWORD=%s\n' "your_password" > k8s/base/secret.env
+
+# 4. Application + PostgreSQL
+kubectl apply -k k8s/overlays/dev
+kubectl rollout status deployment/postgres -n dev
+kubectl rollout status deployment/task-management-api -n dev
+
+# 5. Check it
+kubectl port-forward -n dev service/task-management-api 8080:8080
+curl http://localhost:8080/health
+```
+
+Use `k8s/overlays/staging` or `k8s/overlays/prod` (with their own namespace) for the other environments. Then deploy the monitoring stack as described in [Deploy the Monitoring Stack](#deploy-the-monitoring-stack).
+
+### Destroy
+
+```bash
+kubectl delete -k k8s/overlays/dev      # application and database
+kubectl delete namespace monitoring     # monitoring stack (after helm uninstall monitoring loki -n monitoring)
+kind delete cluster --name devops-lab   # everything
+```
 
 ### Image traceability
 

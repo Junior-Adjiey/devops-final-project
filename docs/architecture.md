@@ -62,8 +62,8 @@ Environments are provisioned by Terraform (`infra/`) and applications are deploy
 
 ```
 Push/PR ──▶ GitHub Actions
-              ├── Test (Maven + Checkstyle)
-              ├── Docker Build (Buildx + Trivy scan)
+              ├── Test (Maven + Checkstyle + Trivy dependency scan)
+              ├── Docker Build (Buildx + Trivy image scan)
               ├── Publish to GHCR (on main, tagged with commit SHA)
               └── Deploy to Kind (Kustomize apply + health check)
 ```

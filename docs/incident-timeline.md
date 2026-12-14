@@ -25,8 +25,18 @@
 | 13:40 | TargetDown alert returns to `inactive` |
 | 13:40 | Grafana dashboard shows traffic restored |
 
+## Incident Lifecycle
+
+| Phase | Time | What happened |
+|-------|------|---------------|
+| Detect | 13:25 | `TargetDown` alert fired (3 min after the fault); dashboard showed traffic at 0 |
+| Mitigate | 13:33 | PostgreSQL scaled back to 1 replica |
+| Fix | 13:36 | `kubectl rollout restart` on the app to skip the CrashLoopBackOff delay |
+| Verify | 13:38 | 3 pods Running and ready, Prometheus targets UP |
+| All-clear | 13:40 | Alert back to `inactive`, traffic restored on the dashboard |
+
 ## Key Observations
 
 - The app has a hard dependency on PostgreSQL — when the database is unavailable, the app crashes entirely rather than degrading gracefully.
 - CrashLoopBackOff exponential backoff delayed recovery even after Postgres was restored. A manual `rollout restart` was needed.
-- The TargetDown alert fired within 2 minutes of the outage, which is within our SLO monitoring window.
+- The TargetDown alert fired about 3 minutes after the outage (13:22 to 13:25), which is within our SLO monitoring window.
