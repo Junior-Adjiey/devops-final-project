@@ -12,7 +12,7 @@ COPY src ./src
 RUN mvn clean package -B -DskipTests
 
 # Stage 2 : Runtime
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21.0.13.1_2-jre
 
 WORKDIR /app
 

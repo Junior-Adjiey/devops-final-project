@@ -20,7 +20,6 @@ spec:
       labels:
         app: task-management-api
       annotations:
-        app.kubernetes.io/version: "2588159d9f63cad9ab05990c1ead2b84b14089e9"
         owner: "devops-team"
     spec:
       containers:

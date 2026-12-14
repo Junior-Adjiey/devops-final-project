@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/docker-cicd]
+    branches: [main]
 
 permissions:
   contents: read
@@ -56,6 +56,16 @@ jobs:
         run: |
           chmod +x mvnw
           ./mvnw checkstyle:check -B
+
+      - name: Scan dependencies with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: app
+          format: table
+          exit-code: '1'
+          severity: CRITICAL
+          ignore-unfixed: true
 
   docker-build:
     name: Build Docker image
@@ -129,19 +139,22 @@ jobs:
           printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD" > k8s/base/secret.env
           chmod 600 k8s/base/secret.env
 
+      - name: Pin the image to the current commit SHA
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          cat >> k8s/overlays/dev/kustomization.yaml <<EOF
+
+          images:
+            - name: ghcr.io/junior-adjiey/devops-final-project
+              newTag: ${IMAGE_TAG}
+          EOF
+
       - name: Deploy Kubernetes manifests
         run: kubectl apply -k k8s/overlays/dev
 
       - name: Verify PostgreSQL rollout
         run: kubectl rollout status deployment/postgres -n dev --timeout=180s
-
-      - name: Deploy current commit image
-        env:
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          kubectl set image deployment/task-management-api \
-            task-management-api=ghcr.io/junior-adjiey/devops-final-project:${IMAGE_TAG} \
-            -n dev
 
       - name: Verify application rollout
         run: kubectl rollout status deployment/task-management-api -n dev --timeout=300s

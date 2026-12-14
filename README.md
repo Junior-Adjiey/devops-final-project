@@ -173,9 +173,14 @@ The API uses liveness and readiness probes, CPU and memory requests and limits, 
 
 ### Image traceability
 
-The Docker image is tagged with its Git commit SHA:
+Every Docker image is tagged with the Git commit SHA that built it (`ghcr.io/junior-adjiey/devops-final-project:<sha>`). On each push to `main`, the CI writes that SHA into the `images:` block of `k8s/overlays/dev/kustomization.yaml` before `kubectl apply -k`, so the running pods always match a commit. Check what is deployed with:
 
-`2588159d9f63cad9ab05990c1ead2b84b14089e9`
+```bash
+kubectl get deployment task-management-api -n dev -o jsonpath='{.spec.template.spec.containers[0].image}'
+kubectl rollout history deployment/task-management-api -n dev
+```
+
+`k8s/base/deployment.yaml` keeps a default SHA so staging and prod can still be applied by hand.
 
 ### Multi-cloud
 
