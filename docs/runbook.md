@@ -27,6 +27,7 @@ kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 909
 | TargetDown | critical | App pod unreachable for >1 min | Check pod logs and status |
 | HighErrorRate | critical | >10% of requests return 5xx for >2 min | Check database connectivity and app logs |
 | HighLatency | warning | Avg response time >1s for >2 min | Check resource saturation and database performance |
+| ErrorBudgetBurn | critical | 5xx ratio >1.44% over 5 min and 1 h (SLO budget burning 14.4x too fast) | Same as HighErrorRate; treat as an SLO breach in progress |
 
 ## Common Issues
 

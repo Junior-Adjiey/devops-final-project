@@ -22,10 +22,26 @@ spec:
       annotations:
         owner: "devops-team"
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir: {}
       containers:
         - name: task-management-api
-          image: ghcr.io/junior-adjiey/devops-final-project:2588159d9f63cad9ab05990c1ead2b84b14089e9
+          image: ghcr.io/junior-adjiey/devops-final-project:3362adf6f528e840478323a937b01c1f9019a799
           imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           ports:
             - containerPort: 8080
           envFrom:
@@ -37,17 +53,23 @@ spec:
                 secretKeyRef:
                   name: postgres-secret
                   key: POSTGRES_PASSWORD
+          # Leaves up to 5 min (30 x 10s) for the app and its database to come up
+          # before liveness takes over, instead of crash-looping.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
           readinessProbe:
             httpGet:
               path: /health
               port: 8080
-            initialDelaySeconds: 30
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /health
               port: 8080
-            initialDelaySeconds: 60
             periodSeconds: 20
           resources:
             requests:
