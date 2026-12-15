@@ -196,8 +196,6 @@ The project uses GitHub for version control and team collaboration.
 
 - Development work is organized using feature branches.
 - Changes are integrated into `main` through pull requests and code reviews.
-- GitHub Actions runs automated checks for pull requests targeting `main`.
-- Changes pushed to `main` trigger the complete CI/CD pipeline.
 
 ### Docker Containerization
 
@@ -227,7 +225,6 @@ The workflow is defined in `.github/workflows/ci.yml` and is named `CI`. Despite
 
 - Pull requests targeting `main` run validation jobs.
 - Pushes to `main` run the full pipeline, including image publication and Kubernetes deployment.
-- Pushes to `feature/docker-cicd` run the test and Docker build/scan jobs without publication or deployment.
 
 The pipeline consists of three sequential jobs.
 
@@ -235,8 +232,8 @@ The pipeline consists of three sequential jobs.
 
 - Starts a PostgreSQL 17 service for application tests.
 - Sets up Java 21 and Maven caching.
-- Runs automated tests with `./mvnw test -B`.
-- Runs Checkstyle with `./mvnw checkstyle:check -B`.
+- Runs automated tests with `mvn test -B`.
+- Runs Checkstyle with `mvn checkstyle:check -B`.
 - Blocks downstream jobs if a required check fails.
 
 **2. Build Docker image (`docker-build`)**
@@ -249,7 +246,6 @@ The pipeline consists of three sequential jobs.
 
   `ghcr.io/junior-adjiey/devops-final-project:<git-commit-sha>`
 
-- Uses the Git commit SHA as the image tag for version traceability.
 
 **3. Deploy to Kubernetes (`deploy`)**
 
@@ -259,7 +255,7 @@ The pipeline consists of three sequential jobs.
 - Generates the PostgreSQL Secret input from the GitHub Actions secret `POSTGRES_PASSWORD`.
 - Applies the development Kubernetes manifests using Kustomize (`kubectl apply -k k8s/overlays/dev`).
 - Verifies the PostgreSQL rollout.
-- Updates the application Deployment to use the Docker image tagged with the current commit SHA.
+- Pins the image to the current commit SHA (see [Image traceability](#image-traceability)).
 - Verifies the application rollout and calls the `/health` endpoint.
 - Displays Kubernetes resources for deployment diagnostics.
 
@@ -349,10 +345,6 @@ kubectl rollout history deployment/task-management-api -n dev
 ```
 
 `k8s/base/deployment.yaml` keeps a default SHA so staging and prod can still be applied by hand.
-
-### Multi-cloud
-
-The Kubernetes manifests can be reused on AWS EKS, Google GKE, Azure AKS or on-premises Kubernetes clusters. Only infrastructure-specific settings, such as networking, storage and secrets, would need adaptation.
 
 ### Rollback
 
