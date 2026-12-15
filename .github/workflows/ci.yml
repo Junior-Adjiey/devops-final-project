@@ -47,15 +47,11 @@ jobs:
         env:
           DB_URL: jdbc:postgresql://localhost:5432/task_management
           POSTGRES_PASSWORD: test_password
-        run: |
-          chmod +x mvnw
-          ./mvnw test -B
+        run: mvn test -B
 
       - name: Check Java code quality
         working-directory: ./app
-        run: |
-          chmod +x mvnw
-          ./mvnw checkstyle:check -B
+        run: mvn checkstyle:check -B
 
       - name: Scan dependencies with Trivy
         uses: aquasecurity/trivy-action@v0.36.0

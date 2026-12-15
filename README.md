@@ -1,7 +1,16 @@
-
 # Task Management API
 
 A REST API for task management, developed as part of the DevOps and Continuous Deployment final project at EFREI Paris.
+
+## Team Contributions
+
+- **Koffi Jean-Luc Junior ADJIEY — Docker & CI/CD:** Designed the multi-stage Dockerfile for the Spring Boot application, optimized dependency caching, and configured non-root container execution. Implemented the GitHub Actions CI/CD workflow with PostgreSQL-backed Maven tests, Checkstyle validation, Docker image builds, Trivy security scanning, and publication to GitHub Container Registry using Git commit SHA tags. Automated deployment validation in an ephemeral kind cluster, including Kubernetes rollout checks and an application health check.
+
+- **Léanna SUISSA — Terraform / Infrastructure as Code:** Implemented the Terraform configuration under `infra/`, including a reusable module for Kubernetes namespaces and separate configurations for the development, staging, and production environments. Defined environment variables and namespace outputs, and documented the initialization, validation, planning, provisioning, and destruction workflows. The infrastructure configuration supports reproducible management of the project environments.
+
+- **Lucie MOREAU — Kubernetes:** Implemented the Kubernetes deployment configuration for the application and PostgreSQL, including Deployments, Services, ConfigMaps, Secrets, and Kustomize overlays for development, staging, and production. Configured multiple application replicas, readiness and liveness probes, CPU and memory resource settings, and the RollingUpdate deployment strategy. Documented deployment verification, rollback, and portability considerations across Kubernetes environments.
+
+- **Yorgo HAYKAL — Observability, Incident Response & Postmortem:** Implemented the monitoring and observability configuration using Prometheus, Grafana, Loki, and Promtail, including application metrics collection, a dashboard covering the four golden signals, centralized log queries, and alerting rules for availability, error rate, and latency. Documented the database-outage incident simulation, diagnosis and recovery procedures in the runbook, the incident timeline, and a blameless postmortem with follow-up actions.
 
 ## Tech Stack
 
@@ -179,7 +188,109 @@ Content-Type: application/json
 
 Available statuses: `TODO`, `IN_PROGRESS`, `DONE`.
 
+## Git Workflow, Docker & CI/CD
 
+### Git Workflow
+
+The project uses GitHub for version control and team collaboration.
+
+- Development work is organized using feature branches.
+- Changes are integrated into `main` through pull requests and code reviews.
+- GitHub Actions runs automated checks for pull requests targeting `main`.
+- Changes pushed to `main` trigger the complete CI/CD pipeline.
+
+### Docker Containerization
+
+The Spring Boot application is containerized using a multi-stage Dockerfile located at `app/Dockerfile`.
+
+**Stage 1 — Build**
+
+- Uses `maven:3.9.9-eclipse-temurin-21` to build the Java 21 application.
+- Copies `pom.xml` and downloads dependencies before copying the source code, improving Docker layer caching.
+- Packages the application as an executable JAR using Maven.
+- Skips tests during the Docker image build because the CI test job runs them separately.
+
+**Stage 2 — Runtime**
+
+- Uses `eclipse-temurin:21-jre` as the runtime image.
+- Copies the executable JAR from the build stage without including the Maven build tool in the final image.
+- Creates and uses the non-root account `appuser` for improved security.
+- Exposes port `8080` and starts the application with `java -jar app.jar`.
+
+This separation keeps build tools out of the runtime image and helps reduce the final image size.
+
+### CI/CD Pipeline — GitHub Actions
+
+The workflow is defined in `.github/workflows/ci.yml` and is named `CI`. Despite its name, it implements both continuous integration and automated deployment.
+
+**Triggers**
+
+- Pull requests targeting `main` run validation jobs.
+- Pushes to `main` run the full pipeline, including image publication and Kubernetes deployment.
+- Pushes to `feature/docker-cicd` run the test and Docker build/scan jobs without publication or deployment.
+
+The pipeline consists of three sequential jobs.
+
+**1. Test (`test`)**
+
+- Starts a PostgreSQL 17 service for application tests.
+- Sets up Java 21 and Maven caching.
+- Runs automated tests with `./mvnw test -B`.
+- Runs Checkstyle with `./mvnw checkstyle:check -B`.
+- Blocks downstream jobs if a required check fails.
+
+**2. Build Docker image (`docker-build`)**
+
+- Runs only after the test job succeeds (`needs: test`).
+- Builds the application Docker image using Docker Buildx.
+- Scans the image with Trivy for `CRITICAL` vulnerabilities.
+- Uses `exit-code: '1'` so detected, non-ignored critical vulnerabilities fail the job; `ignore-unfixed: true` excludes vulnerabilities without available fixes.
+- On pushes to `main`, publishes the image to GitHub Container Registry (GHCR):
+
+  `ghcr.io/junior-adjiey/devops-final-project:<git-commit-sha>`
+
+- Uses the Git commit SHA as the image tag for version traceability.
+
+**3. Deploy to Kubernetes (`deploy`)**
+
+- Runs only after a successful Docker build on pushes to `main` (`needs: docker-build`).
+- Creates a temporary Kubernetes cluster with kind.
+- Creates the `dev` namespace.
+- Generates the PostgreSQL Secret input from the GitHub Actions secret `POSTGRES_PASSWORD`.
+- Applies the development Kubernetes manifests using Kustomize (`kubectl apply -k k8s/overlays/dev`).
+- Verifies the PostgreSQL rollout.
+- Updates the application Deployment to use the Docker image tagged with the current commit SHA.
+- Verifies the application rollout and calls the `/health` endpoint.
+- Displays Kubernetes resources for deployment diagnostics.
+
+A successful health check returns:
+
+```json
+{"groups":["liveness","readiness"],"status":"UP"}
+```
+
+The workflow then prints:
+
+```text
+Application health check passed
+```
+
+**Pipeline overview**
+
+```text
+Pull request to main
+  └── Maven tests + Checkstyle
+        └── Docker build + Trivy scan
+
+Push to main
+  └── Maven tests + Checkstyle
+        └── Docker build + Trivy scan
+              └── Publish SHA-tagged image to GHCR
+                    └── Deploy to temporary kind cluster
+                          └── Verify rollouts and application health
+```
+
+The kind cluster created by GitHub Actions is ephemeral and validates the deployment; it is not a permanent production environment.
 
 ## Kubernetes Deployment
 
