@@ -435,3 +435,7 @@ An incident simulation (database outage) was performed and documented:
 - `docs/runbook.md` — operational guide with diagnosis and recovery steps
 - `docs/incident-timeline.md` — minute-by-minute incident log
 - `docs/postmortem.md` — blameless postmortem with root cause analysis and action items
+
+## Generative AI Usage
+
+This project was developed with the assistance of generative AI tools: **Claude** (Anthropic) and **ChatGPT** (OpenAI). They were used for guidance on configuration, debugging, and documentation drafting.
