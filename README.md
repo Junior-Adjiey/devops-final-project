@@ -386,7 +386,7 @@ Query logs in Grafana under **Explore > Loki**:
 ```logql
 {namespace="dev", container="task-management-api"}
 {namespace="dev", container="task-management-api"} |= "ERROR"
-{namespace="dev", container="task-management-api"} | json | log.level="ERROR"
+{namespace="dev", container="task-management-api"} | json | log_level="ERROR"
 ```
 
 ### Alerting
