@@ -70,12 +70,12 @@
       },
       "targets": [
         {
-          "expr": "rate(http_server_requests_seconds_sum{namespace=\"dev\", uri!=\"/prometheus\"}[1m]) / rate(http_server_requests_seconds_count{namespace=\"dev\", uri!=\"/prometheus\"}[1m])",
+          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_sum{namespace=\"dev\", uri!=\"/prometheus\"}[1m])) / sum by (method, uri) (rate(http_server_requests_seconds_count{namespace=\"dev\", uri!=\"/prometheus\"}[1m]))",
           "legendFormat": "{{method}} {{uri}}",
           "refId": "A"
         },
         {
-          "expr": "http_server_requests_seconds_max{namespace=\"dev\", uri!=\"/prometheus\"}",
+          "expr": "max by (method, uri) (http_server_requests_seconds_max{namespace=\"dev\", uri!=\"/prometheus\"})",
           "legendFormat": "max {{method}} {{uri}}",
           "refId": "B"
         }
